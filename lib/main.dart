@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'database_helper.dart' as db;
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await db.initializeDatabase();
   runApp(const MyApp());
 }
+
 //static:root widget
   class MyApp extends StatelessWidget {
    const MyApp({super.key});
@@ -24,37 +28,64 @@ void main() {
 
   class _HomeScreenState extends State<HomeScreen> {
     
-    final List<Map<String,dynamic>> goals=[
-      {"subject": "Advance Mobile Application:Objects and Classes", "hours": 3, "done": false},
-      {"subject": "Advance Mobile Application:Inheritance and Encapsulation", "hours": 3, "done": false},
-      {"subject": "Advance Mobile Application:Abstraction and Polymorphism", "hours": 3, "done": false},
-    ];
+   //replace the old list of three goals
+    final List<Map<String, dynamic>> goals = [];
 
-    void toggleGoalCompletion(int index) {
+    @override
+    void initState() {
+      super.initState();
+      loadGoals();
+    }
+
+    Future<void> loadGoals() async {
+      final saved= await db.getGoals();
+      if (!mounted) return;
       setState(() {
-        goals[index]['done'] = !goals[index]['done'];
+  
+        goals.addAll(saved);
       });
     }
-    
-    void deleteGoal(int index) {
+
+    //logic: add a goal to the list and database
+    Future<void> addGoal(String subject,int hours) async {
+      final Map<String, dynamic> goal = {
+        'subject': subject,
+        'hours': hours,
+        'done': false,
+      };
+      final id = await db.insertGoal(goal);
+      goal['id'] = id;
+      setState(() {
+        goals.add(goal);
+      });
+    }
+
+    //logic:update the done value of a goal in the list and database
+    Future<void> toggleGoalCompletion(int index) async {
+      final newValue = !goals[index]['done'];
+      await db.updateGoal(goals[index]['id'], newValue);
+      setState(() {
+        goals[index]['done'] = newValue;
+      });
+    }
+
+    //logic: delete a goal from the list and database
+    Future<void> deleteGoal(int index) async {
+      await db.deleteGoal(goals[index]['id']);
       setState(() {
         goals.removeAt(index);
       });
     }
 
-    void addGoal(String subject, int hours) {
-      setState(() {
-        goals.add({"subject": subject, "hours": hours, "done": false});
-      });
-    }
+
     //logic: open the form and wait for the result
     Future<void> openAddGoalScreen() async {
       final result = await Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => const AddGoalScreen()),
       );
-      if (result != null && result is Map<String, dynamic>) {
-        addGoal(result['subject'], result['hours']);
+      if (mounted && result != null && result is Map<String, dynamic>) {
+        await addGoal(result['subject'], result['hours']);
       }
     }
 
